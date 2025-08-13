@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trabalho Prático de IA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1a202c;
+            color: #e2e8f0;
+        }
+        
+        .cell {
+            width: 12px;
+            height: 12px;
+            display: inline-block;
+            margin: 1px;
+            border-radius: 2px;
+            transition: all 0.2s;
+            position: relative;
+        }
+        
+        .grass { background-color: #48bb78; }
+        .sand { background-color: #edc973; }
+        .forest { background-color: #2f855a; }
+        .mountain { background-color: #805ad5; }
+        .water { background-color: #4299e1; }
+        .path { background-color: #000000; }
+        .start { background-color: #f6e05e; box-shadow: 0 0 0 2px #f6e05e; }
+        .goal { background-color: #ffffff; box-shadow: 0 0 0 2px #ea7ae1; }
+        .dungeon { background-color: #c53030; }
+        .pendant { background-color: #ff8800; box-shadow: 0 0 0 2px #ff9a2f; }
+        
+        #map-container {
+            overflow: auto;
+            max-width: 900px;
+            max-height: 600px;
+            margin: 0 auto;
+            border: 4px solid #4a5568;
+            border-radius: 8px;
+        }
+        
+        .tooltip {
+            visibility: hidden;
+            width: 120px;
+            background-color: black;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .cell:hover .tooltip {
+            visibility: visible;
+            opacity: 1;
+        }
+        
+        .dungeon-structure {
+            background-color: #2d3748;
+            padding: 16px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body class="container mx-auto p-8">
+    <div class="text-center mb-8">
+        <h1 class="text-4xl font-bold text-yellow-400 mb-2">Trabalho Prático de IA</h1>
+        <h2 class="text-2xl text-blue-300">Algoritmo A*</h2>
+        
+        <div class="mt-4 mb-6 p-4 bg-gray-700 rounded-lg inline-block">
+            <p class="text-lg">Objetivo: Encontrar os três Pingentes e chegar à Master Sword</p>
+        </div>
+    </div>
+    
+    <div class="flex flex-col lg:flex-row gap-8">
+        <div class="flex-1">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-semibold text-green-300">Mapa de Hyrule</h3>
+                <div id="cost-display" class="bg-gray-800 px-4 py-2 rounded-lg">
+                    Custo total: <span id="total-cost">0</span>
+                </div>
+            </div>
+            
+            <div id="map-container" class="shadow-lg">
+                <div id="hyrule-map"></div>
+            </div>
+            
+            <div id="dungeon-display" class="dungeon-structure hidden mt-4">
+                <div class="flex justify-between items-center mb-2">
+                    <h4 class="text-lg font-medium text-red-300">Masmorra Atual</h4>
+                    <div id="dungeon-cost" class="bg-gray-700 px-3 py-1 rounded">
+                        Custo interno: <span id="internal-cost">0</span>
+                    </div>
+                </div>
+                <div id="dungeon-map" class="overflow-auto max-h-80"></div>
+            </div>
+        </div>
+        
+        <div class="flex-1 max-w-md">
+            <div class="bg-gray-800 p-6 rounded-lg shadow-lg">
+                <h3 class="text-xl font-semibold text-white mb-4">Status da Jornada</h3>
+                
+                <div class="grid grid-cols-3 gap-4 mb-6">
+                    <div class="bg-gray-700 p-3 rounded-lg text-center">
+                        <div class="font-medium text-green-300">Coragem</div>
+                        <div id="pendant-courage" class="text-gray-300">Não encontrado</div>
+                    </div>
+                    <div class="bg-gray-700 p-3 rounded-lg text-center">
+                        <div class="font-medium text-blue-300">Poder</div>
+                        <div id="pendant-power" class="text-gray-300">Não encontrado</div>
+                    </div>
+                    <div class="bg-gray-700 p-3 rounded-lg text-center">
+                        <div class="font-medium text-purple-300">Sabedoria</div>
+                        <div id="pendant-wisdom" class="text-gray-300">Não encontrado</div>
+                    </div>
+                </div>
+                
+                <div class="bg-gray-900 p-4 rounded-lg mb-6">
+                    <h4 class="font-medium text-yellow-300 mb-2">Progresso Atual</h4>
+                    <div id="progress-log" class="h-40 overflow-y-auto text-sm">
+                        <p>Iniciando jornada na posição (25, 28)...</p>
+                    </div>
+                </div>
+                
+                <div class="bg-gray-700 p-4 rounded-lg">
+                    <button id="run-algorithm" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded">
+                        Executar Algoritmo
+                    </button>
+                    <button id="reset-simulation" class="w-full mt-2 bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded">
+                        Reiniciar Simulação
+                    </button>
+                </div>
+            </div>
+            
+            <div class="mt-6 bg-gray-800 p-4 rounded-lg">
+                <h4 class="text-lg font-medium text-white mb-3">Legenda</h4>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="flex items-center">
+                        <div class="cell start w-4 h-4 mr-2"></div>
+                        <span>Ponto Inicial (Link)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell goal w-4 h-4 mr-2"></div>
+                        <span>Lost Woods</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell dungeon w-4 h-4 mr-2"></div>
+                        <span>Masmorras</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell pendant w-4 h-4 mr-2"></div>
+                        <span>Pingentes</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell path w-4 h-4 mr-2"></div>
+                        <span>Caminho</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell grass w-4 h-4 mr-2"></div>
+                        <span>Gramática (+10)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell sand w-4 h-4 mr-2"></div>
+                        <span>Areia (+20)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell forest w-4 h-4 mr-2"></div>
+                        <span>Floresta (+100)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell mountain w-4 h-4 mr-2"></div>
+                        <span>Montanha (+150)</span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="cell water w-4 h-4 mr-2"></div>
+                        <span>Água (+180)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configurações do mapa
+        const MAP_SIZE = 42;
+        const DUNGEON_SIZE = 28;
+        
+        // Pontos importantes
+        const START_POS = { x: 25, y: 28 };
+        const GOAL_POS = { x: 7, y: 6 };
+        const DUNGEONS = [
+            { name: "Caverna dos Elementos", pos: {x: 10, y: 15}, pendant: "Coragem" },
+            { name: "Torre dos Ventos", pos: {x: 18, y: 8}, pendant: "Poder" },
+            { name: "Templo do Tempo", pos: {x: 35, y: 21}, pendant: "Sabedoria" }
+        ];
+        
+        // Cores dos terrenos e seus custos
+        const TERRAIN_TYPES = {
+            'grass': { class: 'grass', cost: 10 },
+            'sand': { class: 'sand', cost: 20 },
+            'forest': { class: 'forest', cost: 100 },
+            'mountain': { class: 'mountain', cost: 150 },
+            'water': { class: 'water', cost: 180 }
+        };
+        
+        // Variáveis de estado
+        let map = [];
+        let path = [];
+        let totalCost = 0;
+        let foundPendants = {
+            'Coragem': false,
+            'Poder': false,
+            'Sabedoria': false
+        };
+        
+        // Inicialização
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeMap();
+            renderMap();
+            
+            document.getElementById('run-algorithm').addEventListener('click', startSimulation);
+            document.getElementById('reset-simulation').addEventListener('click', resetSimulation);
+        });
+        
+        // Gerar mapa aleatório (para simulação)
+        function initializeMap() {
+            const terrainKeys = Object.keys(TERRAIN_TYPES);
+            
+            for (let y = 0; y < MAP_SIZE; y++) {
+                map[y] = [];
+                for (let x = 0; x < MAP_SIZE; x++) {
+                    // Verificar se é um ponto especial
+                    if (x === START_POS.x && y === START_POS.y) {
+                        map[y][x] = 'start';
+                        continue;
+                    }
+                    
+                    if (x === GOAL_POS.x && y === GOAL_POS.y) {
+                        map[y][x] = 'goal';
+                        continue;
+                    }
+                    
+                    // Verificar se é uma masmorra
+                    const dungeon = DUNGEONS.find(d => d.pos.x === x && d.pos.y === y);
+                    if (dungeon) {
+                        map[y][x] = 'dungeon';
+                        continue;
+                    }
+                    
+                    // Terreno aleatório
+                    const randomTerrain = terrainKeys[Math.floor(Math.random() * terrainKeys.length)];
+                    map[y][x] = randomTerrain;
+                }
+            }
+        }
+        
+        // Renderizar o mapa na tela
+        function renderMap() {
+            const mapElement = document.getElementById('hyrule-map');
+            mapElement.innerHTML = '';
+            
+            for (let y = 0; y < MAP_SIZE; y++) {
+                for (let x = 0; x < MAP_SIZE; x++) {
+                    const cellType = map[y][x];
+                    const cell = document.createElement('div');
+                    
+                    cell.className = 'cell';
+                    
+                    // Adicionar classe baseada no tipo de célula
+                    if (cellType === 'start') cell.classList.add('start');
+                    else if (cellType === 'goal') cell.classList.add('goal');
+                    else if (cellType === 'dungeon') cell.classList.add('dungeon');
+                    else if (cellType === 'path') cell.classList.add('path');
+                    else if (TERRAIN_TYPES[cellType]) cell.classList.add(TERRAIN_TYPES[cellType].class);
+                    
+                    // Tooltip informativo
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'tooltip';
+                    
+                    if (cellType === 'start') tooltip.textContent = 'Link - Posição Inicial';
+                    else if (cellType === 'goal') tooltip.textContent = 'Lost Woods - Master Sword';
+                    else if (cellType === 'dungeon') {
+                        const dungeon = DUNGEONS.find(d => d.pos.x === x && d.pos.y === y);
+                        tooltip.textContent = `${dungeon.name} (Pingente de ${dungeon.pendant})`;
+                    } else if (cellType === 'path') {
+                        tooltip.textContent = `Caminho (custo: ${getCellCost(x, y)})`;
+                    } else if (TERRAIN_TYPES[cellType]) {
+                        tooltip.textContent = `${cellType} (custo: ${TERRAIN_TYPES[cellType].cost})`;
+                    }
+                    
+                    cell.appendChild(tooltip);
+                    mapElement.appendChild(cell);
+                    
+                    // Espaçamento entre linhas
+                    if (x === MAP_SIZE - 1) {
+                        mapElement.appendChild(document.createElement('br'));
+                    }
+                }
+            }
+        }
+        
+        // Obter custo de uma célula específica
+        function getCellCost(x, y) {
+            const cellType = map[y][x];
+            
+            if (cellType === 'start' || cellType === 'goal' || cellType === 'dungeon') {
+                return 0;
+            } else if (cellType === 'path') {
+                return 10; // Custo padrão para caminho
+            } else if (TERRAIN_TYPES[cellType]) {
+                return TERRAIN_TYPES[cellType].cost;
+            }
+            
+            return Infinity; // Células inválidas
+        }
+        
+        // Algoritmo A* para encontrar o caminho
+        function aStarSearch(start, goal) {
+            const openSet = [start];
+            const closedSet = [];
+            const cameFrom = {};
+            
+            // gScore representa o custo do caminho do início até o nó atual
+            const gScore = Array(MAP_SIZE).fill().map(() => Array(MAP_SIZE).fill(Infinity));
+            gScore[start.y][start.x] = 0;
+            
+            // fScore representa a estimativa do custo total do caminho
+            const fScore = Array(MAP_SIZE).fill().map(() => Array(MAP_SIZE).fill(Infinity));
+            fScore[start.y][start.x] = heuristic(start, goal);
+            
+            while (openSet.length > 0) {
+                // Encontrar o nó com o menor fScore
+                let current = openSet[0];
+                for (let i = 1; i < openSet.length; i++) {
+                    if (fScore[openSet[i].y][openSet[i].x] < fScore[current.y][current.x]) {
+                        current = openSet[i];
+                    }
+                }
+                
+                // Se chegamos ao objetivo, reconstruir o caminho
+                if (current.x === goal.x && current.y === goal.y) {
+                    return reconstructPath(cameFrom, current);
+                }
+                
+                // Mover o nó atual para o conjunto fechado
+                openSet.splice(openSet.indexOf(current), 1);
+                closedSet.push(current);
+                
+                // Examinar vizinhos
+                const neighbors = getNeighbors(current);
+                
+                for (const neighbor of neighbors) {
+                    // Ignorar se já foi avaliado
+                    if (closedSet.some(node => node.x === neighbor.x && node.y === neighbor.y)) {
+                        continue;
+                    }
+                    
+                    // Tentativa de gScore (distância do início até este vizinho)
+                    const tentativeGScore = gScore[current.y][current.x] + getCellCost(neighbor.x, neighbor.y);
+                    
+                    // Novo caminho encontrado
+                    if (!openSet.some(node => node.x === neighbor.x && node.y === neighbor.y)) {
+                        openSet.push(neighbor);
+                    } else if (tentativeGScore >= gScore[neighbor.y][neighbor.x]) {
+                        continue; // Este não é um caminho melhor
+                    }
+                    
+                    // Este é o melhor caminho até agora
+                    cameFrom[`${neighbor.x},${neighbor.y}`] = current;
+                    gScore[neighbor.y][neighbor.x] = tentativeGScore;
+                    fScore[neighbor.y][neighbor.x] = gScore[neighbor.y][neighbor.x] + heuristic(neighbor, goal);
+                }
+            }
+            
+            return []; // Falha, não há caminho
+        }
+        
+        // Obter vizinhos válidos
+        function getNeighbors(node) {
+            const neighbors = [];
+            const directions = [
+                {x: 0, y: -1}, // Cima
+                {x: 1, y: 0},  // Direita
+                {x: 0, y: 1},  // Baixo
+                {x: -1, y: 0}  // Esquerda
+            ];
+            
+            for (const dir of directions) {
+                const x = node.x + dir.x;
+                const y = node.y + dir.y;
+                
+                // Verificar limites do mapa e se não é água (impassável)
+                if (x >= 0 && x < MAP_SIZE && y >= 0 && y < MAP_SIZE && map[y][x] !== 'water') {
+                    neighbors.push({x, y});
+                }
+            }
+            
+            return neighbors;
+        }
+        
+        // Função heurística (distância de Manhattan)
+        function heuristic(a, b) {
+            return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+        }
+        
+        // Reconstruir o caminho a partir do dicionário cameFrom
+        function reconstructPath(cameFrom, current) {
+            const path = [current];
+            let totalCost = 0;
+            
+            while (`${current.x},${current.y}` in cameFrom) {
+                current = cameFrom[`${current.x},${current.y}`];
+                path.push(current);
+                
+                // Somar o custo do movimento (exceto o primeiro nó)
+                if (path.length > 1) {
+                    const prevNode = path[path.length - 2];
+                    totalCost += getCellCost(prevNode.x, prevNode.y);
+                }
+            }
+            
+            return {
+                path: path.reverse(),
+                cost: totalCost
+            };
+        }
+        
+        // Simular a jornada completa de Link
+        async function startSimulation() {
+            const runButton = document.getElementById('run-algorithm');
+            runButton.disabled = true;
+            runButton.textContent = 'Executando...';
+            const progressLog = document.getElementById('progress-log');
+            
+            // Adicionar função para log de progresso
+            const logProgress = (message) => {
+                progressLog.innerHTML += `<p>${message}</p>`;
+                progressLog.scrollTop = progressLog.scrollHeight;
+            };
+            
+            try {
+                let currentPos = {...START_POS};
+                
+                // Encontrar todos os pingentes antes de ir para Lost Woods
+                for (const dungeon of DUNGEONS) {
+                    logProgress(`\nBuscando caminho para ${dungeon.name} (Pingente de ${dungeon.pendant})...`);
+                    
+                    // Modificar temporariamente o mapa para marcar a masmorra como objetivo
+                    const originalGoal = map[dungeon.pos.y][dungeon.pos.x];
+                    map[dungeon.pos.y][dungeon.pos.x] = 'goal';
+                    
+                    // Encontrar caminho para a masmorra
+                    const pathToDungeon = aStarSearch(currentPos, dungeon.pos);
+                    
+                    // Restaurar o estado original do mapa
+                    map[dungeon.pos.y][dungeon.pos.x] = originalGoal;
+                    
+                    if (pathToDungeon.path.length === 0) {
+                        throw new Error(`Não foi possível encontrar um caminho para ${dungeon.name}`);
+                    }
+                    
+                    // Caminhar até a masmorra
+                    await animatePath(pathToDungeon.path, 'indo para');
+                    totalCost += pathToDungeon.cost;
+                    updateCostDisplay();
+                    
+                    logProgress(`Chegou à ${dungeon.name}. Custo acumulado: ${totalCost}`);
+                    
+                    // Entrar na masmorra e buscar o pingente
+                    await enterDungeon(dungeon);
+                    foundPendants[dungeon.pendant] = true;
+                    updatePendantStatus(dungeon.pendant);
+                    
+                    // Atualizar posição atual para saída da masmorra
+                    currentPos = dungeon.pos;
+                }
+                
+                // Após coletar todos os pingentes, ir para Lost Woods
+                logProgress('\nTodos os pingentes coletados! Indo para Lost Woods...');
+                
+                const pathToGoal = aStarSearch(currentPos, GOAL_POS);
+                if (pathToGoal.path.length === 0) {
+                    throw new Error('Não foi possível encontrar um caminho para Lost Woods');
+                }
+                
+                await animatePath(pathToGoal.path, 'indo para');
+                totalCost += pathToGoal.cost;
+                updateCostDisplay();
+                
+                logProgress(`Chegou à Lost Woods e pegou a Master Sword! Custo total: ${totalCost}`);
+                logProgress('Jornada concluída com sucesso!');
+                
+            } catch (error) {
+                logProgress(`ERRO: ${error.message}`);
+            } finally {
+                runButton.disabled = false;
+                runButton.textContent = 'Executar Algoritmo';
+            }
+        }
+        
+        // Função para animar o caminho percorrido
+        async function animatePath(path, action) {
+            const delay = 50; // ms
+            
+            for (let i = 0; i < path.length - 1; i++) {
+                const current = path[i];
+                const next = path[i + 1];
+                
+                // Marcar o caminho no mapa (exceto o último nó que é o destino)
+                if (map[current.y][current.x] !== 'start') {
+                    map[current.y][current.x] = 'path';
+                }
+                
+                renderMap();
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+        
+        // Simular entrada na masmorra e busca pelo pingente
+        async function enterDungeon(dungeon) {
+            const dungeonDisplay = document.getElementById('dungeon-display');
+            const dungeonMapElement = document.getElementById('dungeon-map');
+            dungeonDisplay.classList.remove('hidden');
+            
+            // Criar uma masmorra temporária (matriz 28x28)
+            const dungeonMap = createDungeonMap(dungeon);
+            
+            // Encontrar caminho para o pingente dentro da masmorra
+            const start = { x: Math.floor(DUNGEON_SIZE / 2), y: DUNGEON_SIZE - 2 };
+            const goal = { x: Math.floor(DUNGEON_SIZE / 2), y: 1 };
+            
+            const pathToPendant = aStarSearchDungeon(start, goal, dungeonMap);
+            
+            if (pathToPendant.path.length === 0) {
+                throw new Error(`Não foi possível encontrar o pingente em ${dungeon.name}`);
+            }
+            
+            // Atualizar custo interno da masmorra
+            document.getElementById('internal-cost').textContent = pathToPendant.cost;
+            
+            // Renderizar masmorra
+            renderDungeon(dungeonMap, pathToPendant.path, dungeonMapElement, dungeon.pendant);
+            
+            // Pequena pausa para visualização da masmorra
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            // Adicionar custo da masmorra ao total
+            totalCost += pathToPendant.cost;
+            updateCostDisplay();
+            
+            // Esconder a masmorra após um tempo
+            await new Promise(resolve => setTimeout(resolve, 500));
+            dungeonDisplay.classList.add('hidden');
+        }
+        
+        // Criar mapa de uma masmorra (simplificado para demonstração)
+        function createDungeonMap(dungeon) {
+            const dMap = [];
+            
+            for (let y = 0; y < DUNGEON_SIZE; y++) {
+                dMap[y] = [];
+                for (let x = 0; x < DUNGEON_SIZE; x++) {
+                    // Criar paredes nas bordas e caminhos internos
+                    if (x === 0 || x === DUNGEON_SIZE - 1 || y === 0 || y === DUNGEON_SIZE - 1) {
+                        dMap[y][x] = 'wall';
+                    } else {
+                        // Padrão aleatório com alguns obstáculos
+                        const rand = Math.random();
+                        if (rand < 0.15) {
+                            dMap[y][x] = 'obstacle';
+                        } else {
+                            dMap[y][x] = 'path';
+                        }
+                    }
+                }
+            }
+            
+            // Garantir caminho até o pingente (simplificação)
+            const mid = Math.floor(DUNGEON_SIZE / 2);
+            for (let y = mid; y < DUNGEON_SIZE - 2; y++) {
+                dMap[y][mid] = 'path';
+            }
+            
+            // Posicionar o pingente
+            dMap[1][mid] = 'pendant';
+            
+            return dMap;
+        }
+        
+        // Versão simplificada do A* para masmorras
+        function aStarSearchDungeon(start, goal, dungeonMap) {
+            const openSet = [start];
+            const closedSet = [];
+            const cameFrom = {};
+            
+            const gScore = Array(DUNGEON_SIZE).fill().map(() => Array(DUNGEON_SIZE).fill(Infinity));
+            gScore[start.y][start.x] = 0;
+            
+            const fScore = Array(DUNGEON_SIZE).fill().map(() => Array(DUNGEON_SIZE).fill(Infinity));
+            fScore[start.y][start.x] = heuristic(start, goal);
+            
+            while (openSet.length > 0) {
+                let current = openSet[0];
+                for (let i = 1; i < openSet.length; i++) {
+                    if (fScore[openSet[i].y][openSet[i].x] < fScore[current.y][current.x]) {
+                        current = openSet[i];
+                    }
+                }
+                
+                if (current.x === goal.x && current.y === goal.y) {
+                    return reconstructPath(cameFrom, current);
+                }
+                
+                openSet.splice(openSet.indexOf(current), 1);
+                closedSet.push(current);
+                
+                const neighbors = getDungeonNeighbors(current, dungeonMap);
+                
+                for (const neighbor of neighbors) {
+                    if (closedSet.some(node => node.x === neighbor.x && node.y === neighbor.y)) {
+                        continue;
+                    }
+                    
+                    const tentativeGScore = gScore[current.y][current.x] + 1; // Todos os passos custam 1 na masmorra
+                    
+                    if (!openSet.some(node => node.x === neighbor.x && node.y === neighbor.y)) {
+                        openSet.push(neighbor);
+                    } else if (tentativeGScore >= gScore[neighbor.y][neighbor.x]) {
+                        continue;
+                    }
+                    
+                    cameFrom[`${neighbor.x},${neighbor.y}`] = current;
+                    gScore[neighbor.y][neighbor.x] = tentativeGScore;
+                    fScore[neighbor.y][neighbor.x] = gScore[neighbor.y][neighbor.x] + heuristic(neighbor, goal);
+                }
+            }
+            
+            return { path: [], cost: 0 };
+        }
+        
+        // Vizinhos em uma masmorra
+        function getDungeonNeighbors(node, dungeonMap) {
+            const neighbors = [];
+            const directions = [
+                {x: 0, y: -1}, // Cima
+                {x: 1, y: 0},  // Direita
+                {x: 0, y: 1},  // Baixo
+                {x: -1, y: 0}  // Esquerda
+            ];
+            
+            for (const dir of directions) {
+                const x = node.x + dir.x;
+                const y = node.y + dir.y;
+                
+                if (x >= 0 && x < DUNGEON_SIZE && y >= 0 && y < DUNGEON_SIZE && dungeonMap[y][x] !== 'wall' && dungeonMap[y][x] !== 'obstacle') {
+                    neighbors.push({x, y});
+                }
+            }
+            
+            return neighbors;
+        }
+        
+        // Renderizar o interior da masmorra
+        function renderDungeon(dungeonMap, path, element, pendantName) {
+            element.innerHTML = '';
+            
+            for (let y = 0; y < DUNGEON_SIZE; y++) {
+                for (let x = 0; x < DUNGEON_SIZE; x++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    
+                    const cellType = dungeonMap[y][x];
+                    const isPath = path.some(p => p.x === x && p.y === y);
+                    
+                    if (cellType === 'wall') {
+                        cell.classList.add('mountain');
+                    } else if (cellType === 'obstacle') {
+                        cell.classList.add('forest');
+                    } else if (cellType === 'pendant') {
+                        cell.classList.add('pendant');
+                    } else if (isPath) {
+                        cell.classList.add('path');
+                    } else {
+                        cell.classList.add('sand');
+                    }
+                    
+                    // Tooltip informativo
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'tooltip';
+                    
+                    if (cellType === 'pendant') {
+                        tooltip.textContent = `Pingente de ${pendantName}`;
+                    } else if (cellType === 'wall') {
+                        tooltip.textContent = 'Parede da masmorra';
+                    } else if (cellType === 'obstacle') {
+                        tooltip.textContent = 'Obstáculo';
+                    } else if (isPath) {
+                        tooltip.textContent = 'Caminho percorrido';
+                    } else {
+                        tooltip.textContent = 'Área vazia da masmorra';
+                    }
+                    
+                    cell.appendChild(tooltip);
+                    element.appendChild(cell);
+                    
+                    if (x === DUNGEON_SIZE - 1) {
+                        element.appendChild(document.createElement('br'));
+                    }
+                }
+            }
+        }
+        
+        // Atualizar exibição dos pingentes encontrados
+        function updatePendantStatus(pendant) {
+            const elementId = 'pendant-' + 
+                (pendant === 'Coragem' ? 'courage' : 
+                 pendant === 'Poder' ? 'power' : 
+                 pendant === 'Sabedoria' ? 'wisdom' : '');
+            
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.textContent = 'Encontrado!';
+                element.className = 'font-bold';
+                
+                if (pendant === 'Coragem') element.classList.add('text-green-400');
+                else if (pendant === 'Poder') element.classList.add('text-blue-400');
+                else if (pendant === 'Sabedoria') element.classList.add('text-purple-400');
+            }
+        }
+        
+        // Atualizar exibição do custo total
+        function updateCostDisplay() {
+            document.getElementById('total-cost').textContent = totalCost;
+        }
+        
+        // Reiniciar a simulação
+        function resetSimulation() {
+            // Limpar mapa
+            initializeMap();
+            renderMap();
+            
+            // Limpar dados
+            path = [];
+            totalCost = 0;
+            foundPendants = {
+                'Coragem': false,
+                'Poder': false,
+                'Sabedoria': false
+            };
+            
+            // Resetar UI
+            document.getElementById('total-cost').textContent = '0';
+            document.getElementById('internal-cost').textContent = '0';
+            document.getElementById('progress-log').innerHTML = '<p>Iniciando jornada na posição (25, 28)...</p>';
+            
+            document.getElementById('pendant-courage').textContent = 'Não encontrado';
+            document.getElementById('pendant-power').textContent = 'Não encontrado';
+            document.getElementById('pendant-wisdom').textContent = 'Não encontrado';
+            
+            // Reset pendant status displays
+            document.getElementById('pendant-courage').textContent = 'Não encontrado';
+            document.getElementById('pendant-power').textContent = 'Não encontrado';
+            document.getElementById('pendant-wisdom').textContent = 'Não encontrado';
+            
+            // Remove classes de cor dos pingentes
+            ['courage', 'power', 'wisdom'].forEach(pendant => {
+                const element = document.getElementById('pendant-' + pendant);
+                if (element) {
+                    element.className = 'text-gray-300';
+                    ['text-green-400', 'text-blue-400', 'text-purple-400', 'font-bold'].forEach(cls => {
+                        element.classList.remove(cls);
+                    });
+                }
+            });
+            
+            document.getElementById('dungeon-display').classList.add('hidden');
+            
+            const runButton = document.getElementById('run-algorithm');
+            runButton.disabled = false;
+            runButton.textContent = 'Executar Algoritmo';
+        }
+    </script>
+</body>
+</html>
